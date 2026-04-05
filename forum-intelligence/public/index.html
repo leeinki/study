@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FORUM Intelligence</title>
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #13131a;
+    --border: #1e1e2e;
+    --accent: #6c63ff;
+    --accent2: #00d4aa;
+    --text: #e2e2e8;
+    --muted: #6b6b80;
+    --danger: #ff4d6d;
+    --warn: #ffb347;
+    --success: #00d4aa;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif; min-height: 100vh; }
+
+  /* Layout */
+  #app { display: flex; flex-direction: column; height: 100vh; }
+  header { display: flex; align-items: center; justify-content: space-between; padding: 14px 24px; background: var(--surface); border-bottom: 1px solid var(--border); }
+  .logo { font-size: 18px; font-weight: 700; letter-spacing: -0.5px; }
+  .logo span { color: var(--accent); }
+  .user-info { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); }
+  .user-info img { width: 28px; height: 28px; border-radius: 50%; }
+  #loginBtn { background: var(--accent); color: #fff; border: none; padding: 7px 16px; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 600; }
+  #loginBtn:hover { opacity: 0.85; }
+
+  main { display: flex; flex: 1; overflow: hidden; }
+
+  /* Sidebar */
+  nav { width: 200px; background: var(--surface); border-right: 1px solid var(--border); padding: 16px 0; flex-shrink: 0; }
+  nav a { display: flex; align-items: center; gap: 10px; padding: 10px 20px; color: var(--muted); text-decoration: none; font-size: 13px; cursor: pointer; transition: all 0.15s; }
+  nav a:hover, nav a.active { color: var(--text); background: rgba(108,99,255,0.12); border-right: 2px solid var(--accent); }
+  nav .nav-icon { font-size: 16px; width: 20px; text-align: center; }
+  nav .section-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); padding: 14px 20px 6px; }
+
+  /* Content */
+  #content { flex: 1; overflow-y: auto; padding: 24px; }
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* Cards */
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 20px; margin-bottom: 16px; }
+  .card-title { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+
+  /* Stat cards */
+  .stat { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 18px 20px; }
+  .stat-val { font-size: 28px; font-weight: 700; color: var(--accent); }
+  .stat-label { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+  /* Brief */
+  #briefContent { font-size: 14px; line-height: 1.7; white-space: pre-wrap; color: var(--text); }
+  .brief-meta { font-size: 11px; color: var(--muted); margin-bottom: 12px; }
+
+  /* Buttons */
+  .btn { border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 600; transition: opacity 0.15s; }
+  .btn:hover { opacity: 0.8; }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-success { background: var(--success); color: #000; }
+  .btn-danger { background: var(--danger); color: #fff; }
+  .btn-sm { padding: 5px 12px; font-size: 12px; }
+  .btn-row { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+
+  /* Search */
+  .search-box { display: flex; gap: 8px; margin-bottom: 16px; }
+  .search-box input { flex: 1; background: var(--bg); border: 1px solid var(--border); color: var(--text); padding: 9px 14px; border-radius: 6px; font-size: 13px; }
+  .search-box input:focus { outline: none; border-color: var(--accent); }
+
+  /* Tables */
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; padding: 8px 12px; color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; border-bottom: 1px solid var(--border); }
+  td { padding: 10px 12px; border-bottom: 1px solid rgba(30,30,46,0.6); vertical-align: top; }
+  tr:hover td { background: rgba(108,99,255,0.05); }
+
+  /* Badge */
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 20px; font-size: 11px; font-weight: 600; }
+  .badge-pending { background: rgba(255,179,71,0.15); color: var(--warn); }
+  .badge-approved { background: rgba(0,212,170,0.15); color: var(--success); }
+  .badge-running { background: rgba(108,99,255,0.15); color: var(--accent); }
+  .badge-failed { background: rgba(255,77,109,0.15); color: var(--danger); }
+  .badge-completed { background: rgba(0,212,170,0.1); color: var(--success); }
+
+  /* ITEM list */
+  .item-list { display: flex; flex-direction: column; gap: 8px; }
+  .item-card { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; cursor: pointer; transition: all 0.15s; }
+  .item-card:hover { border-color: var(--accent); }
+  .item-name { font-size: 14px; font-weight: 600; }
+  .item-meta { font-size: 11px; color: var(--muted); margin-top: 4px; }
+  .doc-list { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+  .doc-item { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 8px 12px; font-size: 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .doc-item a { color: var(--accent2); text-decoration: none; }
+  .doc-item a:hover { text-decoration: underline; }
+  .doc-score { color: var(--muted); font-size: 11px; }
+
+  /* Agent panel */
+  .agent-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .agent-card { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 14px; }
+  .agent-id { font-size: 11px; font-weight: 700; color: var(--accent); margin-bottom: 4px; }
+  .agent-name { font-size: 13px; font-weight: 600; margin-bottom: 2px; }
+  .agent-dept { font-size: 11px; color: var(--muted); margin-bottom: 10px; }
+  .task-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+  .task-chip { background: rgba(108,99,255,0.1); color: var(--accent); border: 1px solid rgba(108,99,255,0.2); padding: 2px 7px; border-radius: 4px; font-size: 10px; cursor: pointer; transition: all 0.15s; }
+  .task-chip:hover { background: rgba(108,99,255,0.25); }
+
+  /* Modal */
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 100; align-items: center; justify-content: center; }
+  .modal-overlay.open { display: flex; }
+  .modal { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 24px; width: 560px; max-width: 95vw; max-height: 80vh; overflow-y: auto; }
+  .modal h3 { margin-bottom: 16px; font-size: 16px; }
+  .modal textarea { width: 100%; background: var(--bg); border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 6px; font-size: 13px; resize: vertical; min-height: 120px; font-family: inherit; }
+  .modal textarea:focus { outline: none; border-color: var(--accent); }
+  .modal-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+  .modal-result { margin-top: 14px; padding: 14px; background: var(--bg); border-radius: 6px; font-size: 13px; line-height: 1.6; white-space: pre-wrap; max-height: 300px; overflow-y: auto; }
+
+  /* Spinner */
+  .spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.7s linear infinite; vertical-align: middle; margin-left: 8px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Toast */
+  #toast { position: fixed; bottom: 24px; right: 24px; background: var(--surface); border: 1px solid var(--border); padding: 12px 18px; border-radius: 8px; font-size: 13px; z-index: 200; opacity: 0; transform: translateY(10px); transition: all 0.3s; pointer-events: none; }
+  #toast.show { opacity: 1; transform: translateY(0); }
+
+  /* Sync progress */
+  #syncProgress { display: none; background: rgba(108,99,255,0.1); border: 1px solid rgba(108,99,255,0.3); border-radius: 6px; padding: 10px 14px; font-size: 13px; margin-bottom: 12px; }
+
+  /* Approval card */
+  .approval-card { background: var(--bg); border: 1px solid var(--warn); border-radius: 8px; padding: 16px; margin-bottom: 12px; }
+  .approval-output { font-size: 13px; line-height: 1.6; white-space: pre-wrap; max-height: 200px; overflow-y: auto; margin: 10px 0; color: var(--text); border-left: 3px solid var(--accent); padding-left: 12px; }
+
+  @media (max-width: 768px) {
+    nav { display: none; }
+    .grid2, .grid3 { grid-template-columns: 1fr; }
+    .agent-grid { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="logo">FORUM <span>Intelligence</span></div>
+    <div class="user-info" id="userInfo">
+      <button id="loginBtn" onclick="location.href='/auth/google'">Google 로그인</button>
+    </div>
+  </header>
+  <main>
+    <nav id="sidebar">
+      <div class="section-label">Overview</div>
+      <a class="active" data-page="brief"><span class="nav-icon">☀️</span> Morning Brief</a>
+      <a data-page="dashboard"><span class="nav-icon">📊</span> 대시보드</a>
+      <div class="section-label">자산</div>
+      <a data-page="drive"><span class="nav-icon">🗂️</span> Drive 문서</a>
+      <a data-page="items"><span class="nav-icon">🧩</span> ITEM 매핑</a>
+      <div class="section-label">에이전트</div>
+      <a data-page="agents"><span class="nav-icon">🤖</span> AX 에이전트</a>
+      <a data-page="approvals"><span class="nav-icon">✅</span> G1 승인 <span id="pendingBadge" style="margin-left:auto;background:var(--warn);color:#000;border-radius:10px;padding:1px 7px;font-size:11px;display:none"></span></a>
+      <a data-page="logs"><span class="nav-icon">📋</span> 실행 로그</a>
+    </nav>
+    <div id="content">
+
+      <!-- Morning Brief -->
+      <div class="page active" id="page-brief">
+        <div class="card">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+            <div class="card-title" style="margin:0">☀️ Morning Brief</div>
+            <button class="btn btn-primary btn-sm" onclick="loadBrief(true)">새로 생성</button>
+          </div>
+          <div class="brief-meta" id="briefMeta"></div>
+          <div id="briefContent" style="color:var(--muted);font-size:14px">로그인 후 브리핑을 불러옵니다...</div>
+        </div>
+      </div>
+
+      <!-- Dashboard -->
+      <div class="page" id="page-dashboard">
+        <div class="grid3" style="margin-bottom:16px">
+          <div class="stat"><div class="stat-val" id="statDocs">—</div><div class="stat-label">Drive 색인 문서</div></div>
+          <div class="stat"><div class="stat-val" id="statItems">—</div><div class="stat-label">ITEM 수</div></div>
+          <div class="stat"><div class="stat-val" id="statPending">—</div><div class="stat-label">승인 대기</div></div>
+        </div>
+        <div class="grid2">
+          <div class="card">
+            <div class="card-title">최근 에이전트 실행</div>
+            <div id="recentLogs"><span style="color:var(--muted);font-size:13px">데이터 없음</span></div>
+          </div>
+          <div class="card">
+            <div class="card-title">Drive 동기화 상태</div>
+            <div id="syncStatusCard" style="font-size:13px;color:var(--muted)">확인 중...</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Drive -->
+      <div class="page" id="page-drive">
+        <div class="card">
+          <div class="card-title">Drive 문서 검색 & 색인</div>
+          <div id="syncProgress"></div>
+          <div class="btn-row">
+            <button class="btn btn-primary" onclick="startSync()">전체 색인 시작</button>
+          </div>
+          <div class="search-box">
+            <input id="driveSearch" placeholder="검색어 입력 (예: 건축, 제안서, 계약)..." onkeydown="if(event.key==='Enter')searchDrive()">
+            <button class="btn btn-primary" onclick="searchDrive()">검색</button>
+          </div>
+          <div id="driveResults"></div>
+        </div>
+      </div>
+
+      <!-- Items -->
+      <div class="page" id="page-items">
+        <div class="card">
+          <div class="card-title">ITEM ↔ Drive 문서 매핑</div>
+          <p style="font-size:13px;color:var(--muted);margin-bottom:16px">ITEM을 클릭하면 관련 Drive 문서를 자동으로 찾아 표시합니다.</p>
+          <div class="item-list" id="itemList"><span style="color:var(--muted);font-size:13px">로딩 중...</span></div>
+        </div>
+      </div>
+
+      <!-- Agents -->
+      <div class="page" id="page-agents">
+        <div class="card">
+          <div class="card-title">AX 에이전트 실행</div>
+          <p style="font-size:13px;color:var(--muted);margin-bottom:16px">Task 버튼을 클릭하여 에이전트를 실행하세요. 승인 필요 Task는 G1 검토 후 확정됩니다.</p>
+          <div class="agent-grid" id="agentGrid"></div>
+        </div>
+      </div>
+
+      <!-- Approvals -->
+      <div class="page" id="page-approvals">
+        <div class="card">
+          <div class="card-title">✅ G1 승인 대기</div>
+          <div id="approvalList"><span style="color:var(--muted);font-size:13px">승인 대기 항목 없음</span></div>
+        </div>
+      </div>
+
+      <!-- Logs -->
+      <div class="page" id="page-logs">
+        <div class="card">
+          <div class="card-title">에이전트 실행 로그</div>
+          <div class="btn-row">
+            <button class="btn btn-sm" onclick="loadLogs()" style="background:var(--border);color:var(--text)">새로고침</button>
+            <select id="logStatusFilter" onchange="loadLogs()" style="background:var(--bg);border:1px solid var(--border);color:var(--text);padding:5px 10px;border-radius:6px;font-size:12px">
+              <option value="">전체</option>
+              <option value="completed">완료</option>
+              <option value="pending_approval">승인 대기</option>
+              <option value="approved">승인됨</option>
+              <option value="failed">실패</option>
+            </select>
+          </div>
+          <table>
+            <thead><tr><th>#</th><th>에이전트</th><th>Task</th><th>상태</th><th>시간</th></tr></thead>
+            <tbody id="logsTable"></tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+  </main>
+</div>
+
+<!-- Agent Run Modal -->
+<div class="modal-overlay" id="agentModal">
+  <div class="modal">
+    <h3 id="modalTitle">에이전트 실행</h3>
+    <textarea id="modalInput" placeholder="작업 내용을 입력하세요..."></textarea>
+    <div id="modalResult" class="modal-result" style="display:none"></div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal()" style="background:var(--border);color:var(--text)">닫기</button>
+      <button class="btn btn-primary" id="modalRunBtn" onclick="runAgentTask()">실행</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const API = '';
+let currentAgentId = null;
+let currentTaskType = null;
+let isAuthenticated = false;
+
+// Navigation
+document.querySelectorAll('nav a[data-page]').forEach(a => {
+  a.addEventListener('click', () => {
+    document.querySelectorAll('nav a').forEach(x => x.classList.remove('active'));
+    a.classList.add('active');
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.getElementById('page-' + a.dataset.page).classList.add('active');
+    if (a.dataset.page === 'dashboard') loadDashboard();
+    if (a.dataset.page === 'items') loadItems();
+    if (a.dataset.page === 'agents') loadAgents();
+    if (a.dataset.page === 'approvals') loadApprovals();
+    if (a.dataset.page === 'logs') loadLogs();
+    if (a.dataset.page === 'drive') loadDriveStatus();
+  });
+});
+
+// Auth check
+async function checkAuth() {
+  try {
+    const r = await fetch('/auth/status');
+    const d = await r.json();
+    if (d.authenticated) {
+      isAuthenticated = true;
+      const ui = document.getElementById('userInfo');
+      ui.innerHTML = `${d.picture ? `<img src="${d.picture}" alt="">` : ''}<span>${d.name || d.email}</span><button class="btn btn-sm" onclick="logout()" style="background:var(--border);color:var(--text)">로그아웃</button>`;
+      loadBrief();
+      loadPendingCount();
+    }
+  } catch(e) {}
+}
+
+async function logout() {
+  await fetch('/auth/logout', { method: 'POST' });
+  location.reload();
+}
+
+// Morning Brief
+async function loadBrief(refresh = false) {
+  if (!isAuthenticated) return;
+  const el = document.getElementById('briefContent');
+  el.innerHTML = '브리핑 생성 중...<span class="spinner"></span>';
+  try {
+    const r = await fetch(`/api/brief${refresh ? '?refresh=true' : ''}`);
+    const d = await r.json();
+    el.textContent = d.content;
+    document.getElementById('briefMeta').textContent = `${d.date}  •  ${d.cached ? '캐시됨' : '방금 생성'}`;
+  } catch(e) {
+    el.textContent = '브리핑을 불러오지 못했습니다: ' + e.message;
+  }
+}
+
+// Dashboard
+async function loadDashboard() {
+  if (!isAuthenticated) return;
+  try {
+    const [syncR, itemsR, pendR, logsR] = await Promise.all([
+      fetch('/api/drive/status'), fetch('/api/items'), fetch('/api/agents/pending'), fetch('/api/agents/logs?limit=5')
+    ]);
+    const sync = await syncR.json();
+    const items = await itemsR.json();
+    const pend = await pendR.json();
+    const logs = await logsR.json();
+
+    document.getElementById('statDocs').textContent = sync.totalDocuments ?? '—';
+    document.getElementById('statItems').textContent = items.count ?? '—';
+    document.getElementById('statPending').textContent = pend.count ?? '—';
+
+    const syncEl = document.getElementById('syncStatusCard');
+    syncEl.innerHTML = sync.lastSync
+      ? `<b style="color:var(--success)">색인 완료</b><br><span style="color:var(--muted)">마지막 동기화: ${new Date(sync.lastSync).toLocaleString('ko-KR')}</span><br><span>총 ${sync.totalDocuments}개 문서</span>`
+      : `<span style="color:var(--warn)">아직 색인되지 않았습니다</span><br><small style="color:var(--muted)">Drive 탭에서 '전체 색인 시작'을 클릭하세요</small>`;
+
+    const recent = logs.logs || [];
+    document.getElementById('recentLogs').innerHTML = recent.length
+      ? `<table><thead><tr><th>에이전트</th><th>Task</th><th>상태</th></tr></thead><tbody>${recent.map(l => `<tr><td>${l.agent_id}</td><td>${l.task_type}</td><td><span class="badge badge-${l.status}">${l.status}</span></td></tr>`).join('')}</tbody></table>`
+      : '<span style="color:var(--muted);font-size:13px">실행 이력 없음</span>';
+  } catch(e) { console.error(e); }
+}
+
+// Drive sync
+async function startSync() {
+  if (!isAuthenticated) return toast('먼저 Google 로그인을 해주세요', true);
+  const prog = document.getElementById('syncProgress');
+  prog.style.display = 'block';
+  prog.textContent = '색인 시작 중...';
+
+  try {
+    const r = await fetch('/api/drive/sync', { method: 'POST' });
+    const reader = r.body.getReader();
+    const dec = new TextDecoder();
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const lines = dec.decode(value).split('\n').filter(l => l.startsWith('data:'));
+      for (const line of lines) {
+        try {
+          const d = JSON.parse(line.slice(5));
+          if (d.status === 'progress') prog.textContent = `색인 중... ${d.indexed}개 처리됨`;
+          if (d.status === 'complete') { prog.innerHTML = `<span style="color:var(--success)">✅ 색인 완료: ${d.totalIndexed}개 문서</span>`; toast(`Drive 색인 완료: ${d.totalIndexed}개`); }
+          if (d.status === 'error') { prog.innerHTML = `<span style="color:var(--danger)">❌ 오류: ${d.error}</span>`; }
+        } catch(e) {}
+      }
+    }
+  } catch(e) { prog.innerHTML = `<span style="color:var(--danger)">오류: ${e.message}</span>`; }
+}
+
+async function searchDrive() {
+  const q = document.getElementById('driveSearch').value.trim();
+  if (!q) return;
+  const el = document.getElementById('driveResults');
+  el.innerHTML = '검색 중...<span class="spinner"></span>';
+  try {
+    const r = await fetch(`/api/drive/search?q=${encodeURIComponent(q)}`);
+    const d = await r.json();
+    if (!d.results?.length) { el.innerHTML = '<span style="color:var(--muted);font-size:13px">검색 결과 없음</span>'; return; }
+    el.innerHTML = `<table><thead><tr><th>파일명</th><th>유형</th><th>수정일</th><th></th></tr></thead><tbody>${d.results.map(f => `
+      <tr>
+        <td style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${f.name}</td>
+        <td style="color:var(--muted)">${mimeLabel(f.mimeType)}</td>
+        <td style="color:var(--muted)">${f.modifiedTime ? new Date(f.modifiedTime).toLocaleDateString('ko-KR') : '—'}</td>
+        <td><a href="${f.webViewLink}" target="_blank" style="color:var(--accent2);font-size:12px">열기 →</a></td>
+      </tr>`).join('')}</tbody></table>`;
+  } catch(e) { el.innerHTML = `<span style="color:var(--danger)">${e.message}</span>`; }
+}
+
+async function loadDriveStatus() {
+  if (!isAuthenticated) return;
+  try {
+    const r = await fetch('/api/drive/status');
+    const d = await r.json();
+    const prog = document.getElementById('syncProgress');
+    if (d.totalDocuments > 0) {
+      prog.style.display = 'block';
+      prog.innerHTML = `<span style="color:var(--success)">✅ 색인된 문서: ${d.totalDocuments}개</span>  <span style="color:var(--muted)">마지막 동기화: ${d.lastSync ? new Date(d.lastSync).toLocaleString('ko-KR') : '—'}</span>`;
+    }
+  } catch(e) {}
+}
+
+// Items
+async function loadItems() {
+  if (!isAuthenticated) return;
+  const el = document.getElementById('itemList');
+  try {
+    const r = await fetch('/api/items');
+    const d = await r.json();
+    if (!d.items?.length) { el.innerHTML = '<span style="color:var(--muted);font-size:13px">ITEM 없음 — setup.js 실행 후 확인하세요</span>'; return; }
+    el.innerHTML = d.items.map(item => `
+      <div class="item-card" id="item-${item.id}">
+        <div style="display:flex;align-items:center;justify-content:space-between">
+          <div>
+            <div class="item-name">${item.name}</div>
+            <div class="item-meta">${item.layer || ''} ${item.description ? '· ' + item.description : ''}</div>
+          </div>
+          <button class="btn btn-sm btn-primary" onclick="automapItem('${item.id}', event)">자동 매핑</button>
+        </div>
+        <div class="doc-list" id="docs-${item.id}"></div>
+      </div>`).join('');
+
+    // Load existing mappings
+    for (const item of d.items) loadItemDocs(item.id);
+  } catch(e) { el.innerHTML = `<span style="color:var(--danger)">${e.message}</span>`; }
+}
+
+async function loadItemDocs(itemId) {
+  try {
+    const r = await fetch(`/api/items/${itemId}/documents`);
+    const d = await r.json();
+    const el = document.getElementById(`docs-${itemId}`);
+    if (!el) return;
+    const all = [...(d.linked || []).map(x => ({...x,_status:'linked'})), ...(d.suggested || []).map(x => ({...x,_status:'suggested'}))];
+    if (!all.length) { el.innerHTML = ''; return; }
+    el.innerHTML = all.slice(0,5).map(doc => `
+      <div class="doc-item">
+        <div style="overflow:hidden">
+          <span style="font-size:10px;color:${doc._status==='linked'?'var(--success)':'var(--muted)'};margin-right:4px">${doc._status==='linked'?'🔗':'💡'}</span>
+          ${doc.web_view_link ? `<a href="${doc.web_view_link}" target="_blank">${doc.name}</a>` : doc.name}
+        </div>
+        <div style="display:flex;align-items:center;gap:6px">
+          <span class="doc-score">${doc.score ? (doc.score*100).toFixed(0)+'%' : ''}</span>
+          ${doc._status==='suggested' ? `<button class="btn btn-sm" onclick="linkDoc('${itemId}','${doc.id}')" style="background:rgba(0,212,170,0.1);color:var(--success);font-size:11px;padding:2px 8px">확정</button>` : ''}
+        </div>
+      </div>`).join('');
+  } catch(e) {}
+}
+
+async function automapItem(itemId, e) {
+  e.stopPropagation();
+  const btn = e.target;
+  btn.textContent = '...';
+  btn.disabled = true;
+  try {
+    const r = await fetch(`/api/items/${itemId}/documents/automap`, { method: 'POST' });
+    const d = await r.json();
+    if (d.error) throw new Error(d.error);
+    toast(`"${itemId}" 자동 매핑 완료 — ${d.suggested?.length || 0}개 추천`);
+    loadItemDocs(itemId);
+  } catch(err) { toast(err.message, true); }
+  btn.textContent = '자동 매핑'; btn.disabled = false;
+}
+
+async function linkDoc(itemId, docId) {
+  try {
+    await fetch(`/api/items/${itemId}/documents`, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ documentId: docId }) });
+    toast('문서 연결 완료');
+    loadItemDocs(itemId);
+  } catch(e) { toast(e.message, true); }
+}
+
+// Agents
+async function loadAgents() {
+  const el = document.getElementById('agentGrid');
+  try {
+    const r = await fetch('/api/agents');
+    const d = await r.json();
+    el.innerHTML = d.agents.map(a => `
+      <div class="agent-card">
+        <div class="agent-id">${a.id}</div>
+        <div class="agent-name">${a.name}</div>
+        <div class="agent-dept">${a.department}</div>
+        <div class="task-chips">${a.tasks.map(t => `<span class="task-chip" onclick="openAgentModal('${a.id}','${t}')">${t}</span>`).join('')}</div>
+      </div>`).join('');
+  } catch(e) { el.innerHTML = `<span style="color:var(--danger)">${e.message}</span>`; }
+}
+
+function openAgentModal(agentId, taskType) {
+  if (!isAuthenticated) return toast('먼저 Google 로그인을 해주세요', true);
+  currentAgentId = agentId;
+  currentTaskType = taskType;
+  document.getElementById('modalTitle').textContent = `${agentId} — ${taskType}`;
+  document.getElementById('modalInput').value = '';
+  document.getElementById('modalResult').style.display = 'none';
+  document.getElementById('agentModal').classList.add('open');
+}
+
+function closeModal() {
+  document.getElementById('agentModal').classList.remove('open');
+}
+
+async function runAgentTask() {
+  const input = document.getElementById('modalInput').value;
+  const btn = document.getElementById('modalRunBtn');
+  const resEl = document.getElementById('modalResult');
+  btn.innerHTML = '실행 중...<span class="spinner"></span>';
+  btn.disabled = true;
+  resEl.style.display = 'none';
+  try {
+    const r = await fetch('/api/agents/run', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ agentId: currentAgentId, taskType: currentTaskType, input: { content: input } })
+    });
+    const d = await r.json();
+    if (d.error) throw new Error(d.error);
+    resEl.style.display = 'block';
+    resEl.textContent = d.output;
+    if (d.requiresApproval) {
+      resEl.style.borderLeftColor = 'var(--warn)';
+      resEl.innerHTML = `<span style="color:var(--warn);font-size:12px;font-weight:600">⚠️ G1 승인 필요 (로그 #${d.logId})</span>\n\n${d.output}`;
+      loadPendingCount();
+    }
+    toast(d.requiresApproval ? '승인 대기 큐에 추가됨' : '실행 완료');
+  } catch(err) { resEl.style.display='block'; resEl.innerHTML=`<span style="color:var(--danger)">${err.message}</span>`; toast(err.message, true); }
+  btn.textContent = '실행'; btn.disabled = false;
+}
+
+// Approvals
+async function loadApprovals() {
+  if (!isAuthenticated) return;
+  const el = document.getElementById('approvalList');
+  try {
+    const r = await fetch('/api/agents/pending');
+    const d = await r.json();
+    if (!d.pending?.length) { el.innerHTML = '<span style="color:var(--muted);font-size:13px">승인 대기 항목 없음</span>'; return; }
+    el.innerHTML = d.pending.map(p => `
+      <div class="approval-card">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+          <div><b>${p.agent_name}</b> · <span style="color:var(--muted)">${p.task_type}</span> · <span style="color:var(--muted);font-size:11px">${new Date(p.created_at).toLocaleString('ko-KR')}</span></div>
+          <button class="btn btn-success btn-sm" onclick="approveTask(${p.id}, this)">승인</button>
+        </div>
+        <div class="approval-output">${p.output || '(결과 없음)'}</div>
+      </div>`).join('');
+  } catch(e) { el.innerHTML = `<span style="color:var(--danger)">${e.message}</span>`; }
+}
+
+async function approveTask(logId, btn) {
+  btn.textContent = '...'; btn.disabled = true;
+  try {
+    await fetch(`/api/agents/log/${logId}/approve`, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ approvedBy: 'G1' }) });
+    toast('승인 완료');
+    loadApprovals();
+    loadPendingCount();
+  } catch(e) { toast(e.message, true); btn.textContent='승인'; btn.disabled=false; }
+}
+
+// Logs
+async function loadLogs() {
+  if (!isAuthenticated) return;
+  const status = document.getElementById('logStatusFilter').value;
+  const tbody = document.getElementById('logsTable');
+  try {
+    const r = await fetch(`/api/agents/logs?limit=100${status ? '&status='+status : ''}`);
+    const d = await r.json();
+    if (!d.logs?.length) { tbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted);text-align:center;padding:20px">로그 없음</td></tr>'; return; }
+    tbody.innerHTML = d.logs.map(l => `
+      <tr>
+        <td style="color:var(--muted)">#${l.id}</td>
+        <td>${l.agent_id}</td>
+        <td>${l.task_type}</td>
+        <td><span class="badge badge-${l.status}">${l.status}</span></td>
+        <td style="color:var(--muted);font-size:11px">${new Date(l.created_at).toLocaleString('ko-KR')}</td>
+      </tr>`).join('');
+  } catch(e) {}
+}
+
+// Pending count badge
+async function loadPendingCount() {
+  try {
+    const r = await fetch('/api/agents/pending');
+    const d = await r.json();
+    const badge = document.getElementById('pendingBadge');
+    if (d.count > 0) { badge.style.display='inline'; badge.textContent=d.count; }
+    else { badge.style.display='none'; }
+    document.getElementById('statPending').textContent = d.count ?? '—';
+  } catch(e) {}
+}
+
+// Helpers
+function mimeLabel(mime) {
+  const map = {
+    'application/vnd.google-apps.document': 'Docs',
+    'application/vnd.google-apps.spreadsheet': 'Sheets',
+    'application/vnd.google-apps.presentation': 'Slides',
+    'application/pdf': 'PDF',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'Word',
+    'text/plain': 'Text'
+  };
+  return map[mime] || mime?.split('/')[1] || '—';
+}
+
+function toast(msg, isError = false) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.borderColor = isError ? 'var(--danger)' : 'var(--success)';
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 3000);
+}
+
+// Handle URL params
+const params = new URLSearchParams(location.search);
+if (params.get('auth') === 'success') { history.replaceState({}, '', '/'); toast('Google 로그인 성공!'); }
+if (params.get('error')) toast('오류: ' + params.get('error'), true);
+
+// Close modal on overlay click
+document.getElementById('agentModal').addEventListener('click', function(e) {
+  if (e.target === this) closeModal();
+});
+
+// Init
+checkAuth();
+</script>
+</body>
+</html>
